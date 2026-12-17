@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using StatSystem;
 
@@ -27,7 +26,10 @@ namespace LobbyDemo.Domain
         };
 
         private readonly List<Hero> _heroes = new List<Hero>();
-        private readonly Random _random = new Random(20260819);
+        /// <summary>새 게임의 난수 시작 상태.</summary>
+        public const uint InitialRandomState = 20260819u;
+
+        private readonly XorShift32 _random;
 
         // 축복은 이 객체 하나를 소스로 삼는다. 덕분에 몇 중첩이든
         // RemoveModifiersFrom 한 번으로 정확히 걷힌다.
@@ -56,9 +58,69 @@ namespace LobbyDemo.Domain
 
         public HeroRoster()
         {
+            _random = new XorShift32(InitialRandomState);
+
             // 시작 캐릭터 두 명
             Summon();
             Summon();
+        }
+
+        // 복원 전용. 시작 캐릭터를 자동 소환하지 않는다.
+        private HeroRoster(uint randomState)
+        {
+            _random = new XorShift32(randomState);
+        }
+
+        /// <summary>소환 가능한 캐릭터 수(소환 표의 길이). 저장 형식 v1은 이 표의 순서와 초기값을 계약으로 삼는다.</summary>
+        public static int SummonableCount => Summonable.Length;
+
+        /// <summary>소환 표 i번째 캐릭터의 이름과 초기 능력치(공격력, 마력, 방어력, 내성 순).</summary>
+        public static (string Name, int[] BaseStats) SummonableAt(int index)
+        {
+            var s = Summonable[index];
+            return (s.Name, new[] { s.Atk, s.Mag, s.Def, s.Res });
+        }
+
+        /// <summary>지금 상태를 저장용 값으로 찍는다. 최종 스탯이 아니라 기본값만 담는다(축복은 복원 때 다시 건다).</summary>
+        public HeroRosterSnapshot Capture()
+        {
+            var rated = Hero.RatedStats;
+            var stats = new int[_heroes.Count * rated.Count];
+            for (int h = 0; h < _heroes.Count; h++)
+            {
+                for (int i = 0; i < rated.Count; i++)
+                    stats[h * rated.Count + i] = (int)_heroes[h].Stats.GetBaseValue(rated[i]).Round();
+            }
+
+            return new HeroRosterSnapshot(stats, _enhanceProgress, _blessingStacks, _random.State);
+        }
+
+        /// <summary>
+        /// 저장 값으로 다시 만든다. 값이 이 게임이 만들 수 없는 범위면 만들지 않고 이유를 돌려준다.
+        /// </summary>
+        public static bool TryRestore(HeroRosterSnapshot snapshot, out HeroRoster roster, out string error)
+        {
+            roster = null;
+            error = HeroRosterSnapshot.Validate(snapshot);
+            if (error != null) return false;
+
+            var restored = new HeroRoster(snapshot.RandomState);
+            var rated = Hero.RatedStats;
+            int heroCount = snapshot.BaseStats.Length / rated.Count;
+            for (int h = 0; h < heroCount; h++)
+            {
+                var hero = restored.Summon();
+                for (int i = 0; i < rated.Count; i++)
+                    hero.Stats.SetBaseValue(rated[i], (long)snapshot.BaseStats[h * rated.Count + i]);
+            }
+
+            restored._enhanceProgress = snapshot.QuestProgress;
+            restored._blessingStacks = snapshot.BlessingStacks;
+            foreach (var hero in restored._heroes)
+                hero.SetBlessing(restored._blessingSource, restored.BlessingPercent);
+
+            roster = restored;
+            return true;
         }
 
         /// <summary>다음 캐릭터를 소환한다. 더 없으면 null.</summary>

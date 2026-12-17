@@ -7,6 +7,22 @@
       "dependencies": {},
       "hash": "6f6145d52edf209f0437e6155581b3504f88abe5"
     },
+    "com.frenil.platform-services": {
+      "version": "https://github.com/Frenil-client/unity-platform-services.git?path=Packages/com.frenil.platform-services#cloudsave-v0.2.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.modules.unitywebrequest": "1.0.0"
+      },
+      "hash": "84e3e606160313f3b67f88ecdf20301609d999e0"
+    },
+    "com.frenil.platform-services.cloudsave": {
+      "version": "https://github.com/Frenil-client/unity-platform-services.git?path=Packages/com.frenil.platform-services.cloudsave#cloudsave-v0.2.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "84e3e606160313f3b67f88ecdf20301609d999e0"
+    },
     "com.frenil.reddot-system": {
       "version": "https://github.com/Frenil-client/unity-reddot-system.git#v1.1.2",
       "depth": 0,
@@ -123,6 +139,14 @@
       "source": "builtin",
       "dependencies": {}
     },
+    "com.unity.modules.screencapture": {
+      "version": "1.0.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.modules.imageconversion": "1.0.0"
+      }
+    },
     "com.unity.modules.subsystems": {
       "version": "1.0.0",
       "depth": 1,
@@ -148,6 +172,12 @@
         "com.unity.modules.hierarchycore": "1.0.0",
         "com.unity.modules.physics": "1.0.0"
       }
+    },
+    "com.unity.modules.unitywebrequest": {
+      "version": "1.0.0",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {}
     },
     "com.unity.modules.vectorgraphics": {
       "version": "1.0.0",

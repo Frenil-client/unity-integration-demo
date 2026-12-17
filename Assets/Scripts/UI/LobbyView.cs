@@ -7,13 +7,13 @@ using UnityEngine.UI;
 namespace LobbyDemo.UI
 {
     /// <summary>
-    /// 로비 화면의 View. unity-mvvm의 ViewBase를 그대로 쓴다
-    /// (LobbyViewModel은 인자 없는 생성자를 가지므로 프레임워크의 기본 경로에 맞는다).
+    /// 로비 화면의 View. ViewModel을 스스로 만들지 않고 부트스트랩이 저장을 불러온 뒤 주입한다
+    /// (InjectableViewBase). 주입 전에는 버튼 리스너가 없어 불러오기 전 입력이 게임 상태를 바꾸지 않는다.
     ///
     /// 참조는 전부 Inspector에서 연결한다. 목록은 ListChange 델타로 받아 바뀐 슬롯만
     /// 손대므로, 캐릭터를 하나 소환해도 기존 카드는 다시 만들어지지 않는다.
     /// </summary>
-    public sealed class LobbyView : ViewBase<LobbyViewModel>
+    public sealed class LobbyView : InjectableViewBase<LobbyViewModel>
     {
         [Header("Card List")]
         [SerializeField] private RectTransform _cardRoot;

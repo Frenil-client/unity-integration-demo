@@ -34,3 +34,7 @@
 .DS_Store
 Thumbs.db
 [Dd]esktop.ini
+
+# 개인 빌더(씬과 설정 에셋 생성 도구). 산출물만 커밋한다.
+/Assets/Editor/
+/Assets/Editor.meta

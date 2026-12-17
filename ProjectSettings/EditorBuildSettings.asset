@@ -4,6 +4,9 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/LobbyDemo.unity
+    guid: 8be819ec86bc7b74992bee5d3f7f2c55
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

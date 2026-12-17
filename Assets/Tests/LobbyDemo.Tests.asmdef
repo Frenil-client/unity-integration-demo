@@ -6,7 +6,13 @@
         "UnityEditor.TestRunner",
         "LobbyDemo",
         "Frenil.MVVM",
-        "StatSystem"
+        "StatSystem",
+        "RedDotSystem",
+        "Frenil.PlatformServices.CloudSave.LocalFile",
+        "Frenil.PlatformServices.Core",
+        "Frenil.PlatformServices",
+        "Frenil.PlatformServices.CloudSave.Core",
+        "Frenil.PlatformServices.CloudSave"
     ],
     "includePlatforms": [
         "Editor"

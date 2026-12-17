@@ -1,13 +1,15 @@
 # Unity Integration Demo
 
-독립적으로 만든 Unity 패키지 세 개가 하나의 화면에서 맞물리는 것을 보여주는 데모입니다.
-소재는 모바일 RPG 로비입니다.
+독립적으로 만든 Unity 패키지 세 개(MVVM, Stat, RedDot)가 하나의 화면에서 맞물리는 것을 보여주는 데모입니다.
+소재는 모바일 RPG 로비이고, 2026-12에 Platform Services의 기기 저장(local-file)을 연동해
+저장된 로비 상태를 시작할 때 불러오도록 했습니다([저장과 복구](#저장과-복구-1관문)).
 
 | 패키지 | 이 데모에서 맡은 역할 |
 |---|---|
 | [unity-stat-system](https://github.com/Frenil-client/unity-stat-system) | 캐릭터 능력치 보관 · 상한 클램프 · 변경 통지 |
 | [unity-mvvm](https://github.com/Frenil-client/unity-mvvm) | 능력치/목록을 UI에 바인딩, 구독 수명 관리 |
 | [unity-reddot-system](https://github.com/Frenil-client/unity-reddot-system) | 알림 집계와 배지 표시 |
+| [unity-platform-services](https://github.com/Frenil-client/unity-platform-services) (cloudsave) | 진행 저장과 복구(기기 저장 local-file) |
 
 소재를 RPG 로비로 잡은 이유가 있습니다. 세 패키지는 원래 모바일 RPG를 전제로 만들어졌고,
 `StatId`는 공격력·마력·방어력을, `RedDotType`은 상점·캐릭터·퀘스트 메뉴 트리를 그대로 정의합니다.
@@ -70,7 +72,9 @@
   "dependencies": {
     "com.frenil.mvvm": "https://github.com/Frenil-client/unity-mvvm.git#v1.2.0",
     "com.frenil.stat-system": "https://github.com/Frenil-client/unity-stat-system.git#v3.0.0",
-    "com.frenil.reddot-system": "https://github.com/Frenil-client/unity-reddot-system.git#v1.1.2"
+    "com.frenil.reddot-system": "https://github.com/Frenil-client/unity-reddot-system.git#v1.1.2",
+    "com.frenil.platform-services": "https://github.com/Frenil-client/unity-platform-services.git?path=Packages/com.frenil.platform-services#cloudsave-v0.2.0",
+    "com.frenil.platform-services.cloudsave": "https://github.com/Frenil-client/unity-platform-services.git?path=Packages/com.frenil.platform-services.cloudsave#cloudsave-v0.2.0"
   }
 }
 ```
@@ -188,12 +192,83 @@ MainMenu ● 7          ← 헤더 배지 (합계)
 
 ---
 
+## 저장과 복구 (1관문)
+
+진행(영웅 목록과 기본 능력치, 임무 진행, 축복, 보상 기록, 미확인 수, 완료 임무)을 슬롯 `lobby`에 저장합니다.
+저장 위치는 `persistentDataPath/PlatformServices/cloudsave/_guest/lobby.sav`이고 바로 전 저장은 `.bak`으로 남습니다.
+
+### 시작 순서
+
+부트스트랩이 로비 입력을 막고 저장을 먼저 불러온 뒤, 그 결과로 ViewModel을 만들어 화면에 주입합니다.
+`LobbyView`는 `InjectableViewBase`라 스스로 ViewModel을 만들지 않으므로, 불러오기 전에는 버튼 리스너가 없습니다.
+불러오는 동안 씬이 내려가면 아무것도 붙이지 않습니다.
+
+| 불러오기 결과 | 처리 | 저장 |
+|---|---|---|
+| 저장 없음 | 새 게임 | 허용 |
+| 정상 | 복원 | 허용 |
+| 본 파일이 깨져 바로 전 저장에서 복원 | 복원하고 안내 띠 | 허용 |
+| 본 파일과 백업 모두 깨짐 | 입력을 막고 "새로 시작" 버튼만 보임 | 누른 뒤 허용 |
+| 파일은 정상인데 내용이 규칙에 맞지 않음 | 위와 같음. 새로 시작하면 기존 저장을 덮어씀 | 누른 뒤 허용 |
+| 미래 형식, 변환 실패, 입출력 오류, 초기화 실패 | 새 게임으로 진행, 안내 띠 고정 | 이번 실행은 금지 |
+
+### 저장 시점
+
+소환, 강화 시도(값이 안 올라도 난수가 바뀌므로), 보상 팝업 열기와 닫기, 임무 수령 뒤에 저장합니다.
+저장은 하나씩 하고, 저장 중에 온 요청은 하나로 합쳐 끝난 뒤의 최신 상태를 저장합니다.
+최종 능력치와 전투력은 저장하지 않고 기본값과 축복 중첩만 저장합니다. 축복은 복원 뒤 한 번만 다시 겁니다.
+
+### 저장 형식 v1의 계약
+
+- payload 필드 이름, 소환 표의 순서와 초기값, 난수 알고리즘(xorshift32, 상태 하나 저장)이 형식의 일부입니다.
+  하나라도 바꾸면 `LobbyDemoBootstrap.FormatVersion`을 올리고 이전 형식 변환을 등록합니다.
+- `docs/fixtures/lobby_v1.sav`는 Windows 개발 빌드가 실제로 쓴 v1 저장이고, 테스트가 현재 코드로 읽습니다.
+- 누락된 필드, 범위를 벗어난 값, 모르는 형식은 불러오지 않고 위 표대로 처리합니다. 보상 기록은 최근 100개까지 남깁니다.
+
+### Windows 빌드 확인과 측정
+
+개발 빌드 실행 인자로 같은 절차를 반복합니다(릴리스 빌드에서는 동작하지 않습니다).
+
+| 인자 | 동작 |
+|---|---|
+| `-lobbydemo-smoke` | 소환 1회, 강화 4회 뒤 상태를 로그에 쓰고 종료 |
+| `-lobbydemo-report` | 불러온 상태를 로그에 쓰고 종료 |
+| `-lobbydemo-measure` | 임시 폴더 저장 서비스로 저장 비용을 재고 종료(실제 저장 폴더는 건드리지 않음) |
+| `-lobbydemo-shot <경로>` | smoke, report와 함께 쓰면 종료 전 화면을 PNG로 남김 |
+
+2026-12-18 Windows 개발 빌드(Unity 6000.3.9f1, 1280x720 창)에서 smoke로 소환과 강화를 자동 실행하고,
+다시 실행해 영웅 수, 전투력, 보상 기록, 미확인 수, 완료 임무, 난수 상태가 같은 것을 확인했습니다.
+캡처와 로그는 [`docs/gate1/`](docs/gate1)에 있습니다. 사람이 직접 눌러 보는 확인은 아직 하지 않았습니다.
+
+측정은 임시 폴더 서비스에서 상태별 20회(모두 성공) 했습니다. 시간은 캡처, 직렬화, 저장 전체이고,
+할당은 저장 코드 단독이 아니라 저장이 일어난 프레임 전체의 값입니다(저장 없는 프레임은 최대 2.5KB).
+
+| 상태 | payload | 저장 1회 평균 | 최대 | 저장 프레임 할당 평균 |
+|---|---:|---:|---:|---:|
+| 빈 상태(영웅 2) | 166자 | 5.3ms | 10.7ms | 34KB |
+| 최대(영웅 6, 기록 100) | 2,346자 | 5.8ms | 6.3ms | 127KB |
+
+저장은 버튼 클릭 단위로만 일어나 지금은 줄이지 않았습니다. 클릭 프레임이 실제로 끊기는지는 프로파일러로 따로 봐야 합니다.
+
+### 한계
+
+- 파일은 임시 파일에 쓴 뒤 바꿔 끼웁니다. 저장이 끝나기 전에 종료하면 마지막 변경을 잃을 수 있고,
+  강제 종료와 전원 차단에서 파일이 유지되는지는 검증하지 않았습니다.
+- 입력 차단은 버튼 클릭이 무시되는 것까지 시험했습니다. 실제 포인터 레이캐스트 차단은 확인하지 않았습니다.
+- PlayMode 테스트의 씬 다시 로드는 프로세스 재시작이 아닙니다. 재시작은 Windows 빌드 실행 두 번으로만 확인했습니다.
+- Windows에서만 확인했습니다. Android, WebGL은 확인하지 않았습니다.
+- 보상 기록은 화면 문구를 그대로 저장합니다. 문구를 바꾸면 이전 저장은 옛 문구로 보입니다.
+- 사람이 직접 눌러 보는 확인은 아직 없습니다.
+
+---
+
 ## 테스트
 
-`Window ▸ General ▸ Test Runner ▸ EditMode ▸ Run All` — 21종.
+`Window ▸ General ▸ Test Runner`에서 EditMode 66개, PlayMode 5개.
 
-Canvas도 GameObject도 만들지 않고 도메인·ViewModel·브리지의 상태 흐름을 검증합니다.
-실제 버튼 입력, 화면 배치, 폰트, 씬 수명은 이 테스트의 검증 범위 밖입니다. 도메인과 ViewModel이 Unity에
+EditMode는 Canvas도 GameObject도 만들지 않고 도메인, ViewModel, 브리지의 상태 흐름과 저장 왕복, 실제 파일 복구를 검증합니다.
+PlayMode는 실제 씬을 임시 저장 폴더로 돌려 다시 로드 뒤 같은 상태, 불러오기 전과 손상 확인 전 버튼 클릭 무시,
+불러오기 대기 중 씬 전환, 미래 형식 저장 보존을 확인합니다. 화면 배치, 폰트, 실제 포인터 레이캐스트는 검증 범위 밖입니다. 도메인과 ViewModel이 Unity에
 의존하지 않기 때문인데, unity-mvvm이 ViewModel을 MonoBehaviour로 만들지 않은 이유가 정확히 이것입니다.
 
 고정한 것: 소환이 `Added` 델타 한 건만 내는지, 능력치 변경이 브리지를 거쳐 올바른 값으로
@@ -205,12 +280,12 @@ Canvas도 GameObject도 만들지 않고 도메인·ViewModel·브리지의 상�
 
 ## 자동화 현황과 다음 검증
 
-현재 21종은 Unity Test Runner에서 실행하며, 이 저장소에는 자동 테스트 워크플로와
+현재 테스트는 Unity Test Runner에서 실행하며, 이 저장소에는 자동 테스트 워크플로와
 헤드리스 테스트 프로젝트가 없습니다. 패키지별 CI 성공만으로 이 데모의 조합이 검증되지는 않습니다.
 
 다음 단계는 현재 manifest에 고정된 패키지 버전으로 도메인·브리지 테스트를 CI에서 실행하는 것입니다.
 패키지 최신 버전과의 호환 확인은 고정 버전 회귀 검사와 별도로 구성할 계획입니다.
-뷰 재사용·씬 종료·팝업 입력은 Unity 실행 검증으로 남깁니다.
+뷰 재사용과 팝업 입력은 Unity 실행 검증으로 남깁니다.
 
 ## 이 데모가 드러낸 것
 
@@ -246,18 +321,25 @@ unity-mvvm에 `InjectableViewBase<T>`를 추가해 해결했습니다. `new()` �
 Assets/Scripts/
 ├─ Domain/            캐릭터·보유 목록·강화 (순수 C#, StatSystem만 사용)
 │  ├─ Hero.cs
-│  └─ HeroRoster.cs
-├─ Glue/              ★ 패키지 간 결합이 존재하는 유일한 곳
+│  ├─ HeroRoster.cs            강화, 소환, 축복, 저장용 스냅샷과 복원
+│  ├─ HeroRosterSnapshot.cs    저장 값과 검증
+│  └─ XorShift32.cs            상태를 저장할 수 있는 난수
+├─ Glue/              ★ MVVM, Stat, RedDot 사이의 결합이 존재하는 유일한 곳
 │  ├─ StatObservableBridge.cs   Stat.Changed -> Observable<int>
 │  └─ LobbyRedDotBridge.cs      Observable<int> -> RedDot 노드 카운트
 ├─ UI/
 │  ├─ LobbyViewModel.cs         목록·로그·알림 수 (Unity 비의존)
 │  ├─ HeroCardViewModel.cs      카드 하나의 파생 상태 (Unity 비의존)
-│  ├─ LobbyView.cs              ViewBase 상속, ListChange 델타 처리
+│  ├─ LobbyView.cs              InjectableViewBase 상속(부트스트랩이 주입), ListChange 델타 처리
+│  ├─ SaveStatusView.cs         불러오기, 손상 확인, 저장 실패 안내 띠
 │  ├─ HeroCardView.cs           카드 프리팹의 표시 담당
 │  └─ RewardPopupView.cs        보상 팝업 (X · 바깥 클릭으로 닫기)
 └─ Bootstrap/
-   └─ LobbyDemoBootstrap.cs     ViewModel과 레드닷 트리를 잇는 브리지 생성
+   ├─ LobbyDemoBootstrap.cs     저장 불러오기, 판정, ViewModel 주입, 브리지와 저장 예약 연결
+   └─ LobbyDevCommands.cs       개발 빌드 실행 인자(확인과 측정)
+Assets/Scripts/Save/         저장 형식, 코덱, 불러오기 판정, 저장 예약 (cloudsave와의 연결)
+Assets/Tests/  Assets/PlayModeTests/   EditMode, PlayMode 테스트
+docs/fixtures/  docs/gate1/            v1 저장 고정 자료, Windows 빌드 확인 기록
 
 Assets/Prefabs/  Assets/Scenes/   캔버스·카드·팝업 (저장소에 포함)
 ```

@@ -1,0 +1,15 @@
+[LobbyDemo] 저장 Ok(lobby rev 1 local only) 11.04ms
+[LobbyDemo] 저장 Ok(lobby rev 2 local only) 9.07ms
+[LobbyDemo] 저장 Ok(lobby rev 3 local only) 4.57ms
+[LobbyDemo] 저장 Ok(lobby rev 4 local only) 4.83ms
+[LobbyDemo] 저장 Ok(lobby rev 5 local only) 4.27ms
+[LobbyDemo] REPORT outcome=NewGame heroes=3 power=1575,1532,1386 reports=4 unread=4 quests=1 blessing=0 progress=1 rng=709766551
+[LobbyDemo] 불러오기 Restored: lobby rev 5 (Local)
+[LobbyDemo] REPORT outcome=Restored heroes=3 power=1575,1532,1386 reports=4 unread=4 quests=1 blessing=0 progress=1 rng=709766551
+[LobbyDemo] 불러오기 Restored: lobby rev 5 (Local)
+[LobbyDemo] MEASURE idle-frame allocMax=2476B (저장 없는 프레임의 할당. 아래 값에서 빼서 읽는다)
+[LobbyDemo] MEASURE empty ok=20/20 payload=166chars avg=5.333ms max=10.652ms frameAllocAvg=34032B frameAllocMax=34307B
+[LobbyDemo] MEASURE max ok=20/20 payload=2346chars avg=5.770ms max=6.268ms frameAllocAvg=127421B frameAllocMax=129721B
+[LobbyDemo] MEASURE VALID 실제 저장 폴더 변경 없음=True
+[LobbyDemo] 불러오기 Restored: lobby rev 5 (Local)
+[LobbyDemo] REPORT outcome=Restored heroes=3 power=1575,1532,1386 reports=4 unread=4 quests=1 blessing=0 progress=1 rng=709766551

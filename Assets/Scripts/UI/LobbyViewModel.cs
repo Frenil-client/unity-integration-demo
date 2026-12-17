@@ -1,5 +1,8 @@
+using System;
+using System.Collections.Generic;
 using Frenil.MVVM;
 using LobbyDemo.Domain;
+using LobbyDemo.Save;
 
 namespace LobbyDemo.UI
 {
@@ -13,7 +16,10 @@ namespace LobbyDemo.UI
     /// </summary>
     public sealed class LobbyViewModel : ViewModelBase
     {
-        private readonly HeroRoster _roster = new HeroRoster();
+        /// <summary>보상 기록을 남기는 최대 개수. 넘으면 오래된 것부터 버린다(저장 크기와 검증 상한을 같게 유지).</summary>
+        public const int MaxReports = 100;
+
+        private readonly HeroRoster _roster;
         private readonly ObservableList<HeroCardViewModel> _cards = new ObservableList<HeroCardViewModel>();
         private readonly ObservableList<string> _reports = new ObservableList<string>();
 
@@ -47,12 +53,43 @@ namespace LobbyDemo.UI
         /// <summary>보상 팝업이 열려 있어야 하는지.</summary>
         public IReadOnlyObservable<bool> IsRewardPopupOpen => _isRewardPopupOpen;
 
-        public LobbyViewModel()
+        /// <summary>
+        /// 저장할 상태가 바뀌었다(소환, 강화 시도, 팝업 열기와 닫기, 임무 수령).
+        /// 강화는 값이 안 올라도 난수 상태가 바뀌므로 낸다.
+        /// </summary>
+        public event Action StateChanged;
+
+        /// <summary>새 게임.</summary>
+        public LobbyViewModel() : this(new HeroRoster(), LobbyProgress.Empty)
         {
+        }
+
+        /// <summary>복원한 상태로 만든다. progress는 <see cref="LobbyProgress.Validate"/>를 통과한 값이어야 한다.</summary>
+        public LobbyViewModel(HeroRoster roster, LobbyProgress progress)
+        {
+            _roster = roster ?? throw new ArgumentNullException(nameof(roster));
+            if (progress == null) throw new ArgumentNullException(nameof(progress));
+
             foreach (var hero in _roster.Heroes)
                 _cards.Add(new HeroCardViewModel(hero));
 
+            foreach (var report in progress.Reports)
+                _reports.Add(report);
+            _unreadRewards.Value = progress.Unread;
+            _completedDailyQuests.Value = progress.CompletedQuests;
+
             RefreshSummonState();
+        }
+
+        /// <summary>저장할 값을 지금 상태로 찍는다. 팝업 열림 여부는 화면 상태라 담지 않는다.</summary>
+        public LobbySaveState CaptureSave()
+        {
+            var reports = new string[_reports.Count];
+            for (int i = 0; i < reports.Length; i++)
+                reports[i] = _reports[i];
+
+            return new LobbySaveState(_roster.Capture(),
+                new LobbyProgress(reports, _unreadRewards.Value, _completedDailyQuests.Value));
         }
 
         public void EnhanceRandomHero()
@@ -64,13 +101,13 @@ namespace LobbyDemo.UI
 
             if (!result.Improved)
             {
-                // 상한에 걸려 값이 그대로면 Stat.Changed도 발행되지 않는다.
+                // 상한에 걸려 값이 그대로면 Stat.Changed도 발행되지 않는다. 난수는 썼으니 저장 대상이다.
                 _log.Value = $"{result.Hero.Name} · {statName}은 이미 최대치({Hero.MaxStat})입니다.";
+                StateChanged?.Invoke();
                 return;
             }
 
-            _reports.Add($"{result.Hero.Name} · {statName} +{result.Amount} → {result.Hero.ValueOf(result.StatId)}");
-            _unreadRewards.Value = _reports.Count;
+            AddReport($"{result.Hero.Name} · {statName} +{result.Amount} → {result.Hero.ValueOf(result.StatId)}");
             _log.Value = $"{result.Hero.Name} · {statName} +{result.Amount} (전투력 {result.Hero.CombatPower})";
 
             if (result.QuestCompleted)
@@ -78,6 +115,8 @@ namespace LobbyDemo.UI
                 _completedDailyQuests.Value++;
                 _log.Value = $"{_log.Value} · 일일 임무 완료";
             }
+
+            StateChanged?.Invoke();
         }
 
         public void SummonNextHero()
@@ -92,6 +131,7 @@ namespace LobbyDemo.UI
             _cards.Add(new HeroCardViewModel(hero));
             _log.Value = $"{hero.Name} ({Hero.ClassLabel(hero.Class)}) 소환 완료 · 전투력 {hero.CombatPower}";
             RefreshSummonState();
+            StateChanged?.Invoke();
         }
 
         /// <summary>
@@ -109,6 +149,7 @@ namespace LobbyDemo.UI
             _isRewardPopupOpen.Value = true;
             _unreadRewards.Value = 0;
             _log.Value = $"보상 {_reports.Count}건을 확인하는 중입니다.";
+            StateChanged?.Invoke();
         }
 
         /// <summary>
@@ -126,6 +167,7 @@ namespace LobbyDemo.UI
             _isRewardPopupOpen.Value = false;
             _reports.Clear();
             _log.Value = $"보상 {count}건을 확인했습니다.";
+            StateChanged?.Invoke();
         }
 
         /// <summary>
@@ -148,9 +190,25 @@ namespace LobbyDemo.UI
             _roster.AddBlessing(claimed);
 
             string record = $"일일 임무 {claimed}개 수령 · 축복 공격력 +{_roster.BlessingPercent:P0}";
-            _reports.Add(record);
-            _unreadRewards.Value = _reports.Count;
+            AddReport(record);
             _log.Value = record;
+            StateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// 기록을 더한다. 미확인 기록은 항상 목록 끝에 이어져 있다는 규칙을 지킨다:
+        /// 새 기록은 미확인 +1(팝업이 열려 있으면 바로 보이므로 0 유지),
+        /// 최대 개수를 넘으면 가장 오래된 것(읽은 것부터)을 버리고 미확인 수가 목록보다 크지 않게 맞춘다.
+        /// </summary>
+        private void AddReport(string report)
+        {
+            if (_reports.Count >= MaxReports)
+                _reports.RemoveAt(0);
+
+            _reports.Add(report);
+
+            int unread = _isRewardPopupOpen.Value ? 0 : _unreadRewards.Value + 1;
+            _unreadRewards.Value = Math.Min(unread, _reports.Count);
         }
 
         private void RefreshSummonState()

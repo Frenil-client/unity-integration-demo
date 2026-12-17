@@ -5,7 +5,11 @@
         "Frenil.MVVM",
         "StatSystem",
         "RedDotSystem",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Frenil.PlatformServices.Core",
+        "Frenil.PlatformServices",
+        "Frenil.PlatformServices.CloudSave.Core",
+        "Frenil.PlatformServices.CloudSave"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

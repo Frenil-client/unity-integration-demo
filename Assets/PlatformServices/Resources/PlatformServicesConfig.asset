@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a236952953e1700489f5a66ce22bd392, type: 3}
+  m_Name: PlatformServicesConfig
+  m_EditorClassIdentifier: Frenil.PlatformServices::Frenil.PlatformServices.PlatformServicesConfig
+  editorOverride: {fileID: 11400000, guid: ad7fa590925f28d4393736d94e13b8b2, type: 2}
+  android: {fileID: 0}
+  windows: {fileID: 11400000, guid: ad7fa590925f28d4393736d94e13b8b2, type: 2}
+  webGL: {fileID: 0}
