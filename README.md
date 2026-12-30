@@ -6,13 +6,13 @@
 
 | 패키지 | 이 데모에서 맡은 역할 |
 |---|---|
-| [unity-stat-system](https://github.com/Frenil-client/unity-stat-system) | 캐릭터 능력치 보관 · 상한 클램프 · 변경 통지 |
+| [unity-stat-system](https://github.com/Frenil-client/unity-stat-system) | 캐릭터 능력치 보관, 상한 클램프, 변경 통지 |
 | [unity-mvvm](https://github.com/Frenil-client/unity-mvvm) | 능력치/목록을 UI에 바인딩, 구독 수명 관리 |
 | [unity-reddot-system](https://github.com/Frenil-client/unity-reddot-system) | 알림 집계와 배지 표시 |
 | [unity-platform-services](https://github.com/Frenil-client/unity-platform-services) (cloudsave) | 진행 저장과 복구(기기 저장 local-file) |
 
 소재를 RPG 로비로 잡은 이유가 있습니다. 세 패키지는 원래 모바일 RPG를 전제로 만들어졌고,
-`StatId`는 공격력·마력·방어력을, `RedDotType`은 상점·캐릭터·퀘스트 메뉴 트리를 그대로 정의합니다.
+`StatId`는 공격력, 마력, 방어력을, `RedDotType`은 상점, 캐릭터, 퀘스트 메뉴 트리를 그대로 정의합니다.
 그래서 이 데모는 **패키지가 정의한 용어를 번역 없이 쓰는** 예제가 됩니다.
 
 ---
@@ -102,7 +102,7 @@
 ```
 ┌──────────────────────────────┐
 │ LOBBY                   ● 7  │  위 30%  TopSection
-│ [강화][소환●4][보상●2][임무●1] │          헤더 · 버튼 · 로그
+│ [강화][소환●4][보상●2][임무●1] │          헤더, 버튼, 로그
 │ 로그 메시지                   │
 ├──────────────────────────────┤
 │ 캐릭터 카드                   │  아래 70%  ListSection
@@ -119,7 +119,7 @@
 
 ### 한글 표시
 
-`Assets/Fonts/`에 나눔고딕 원본·TMP 폰트 에셋·OFL 라이선스가 포함되어 있습니다.
+`Assets/Fonts/`에 나눔고딕 원본, TMP 폰트 에셋, OFL 라이선스가 포함되어 있습니다.
 일반적인 실행을 위해 새 폰트를 준비할 필요는 없습니다.
 글자가 빠지면 TMP Settings의 기본 폰트와 각 텍스트의 폰트 참조를 확인합니다.
 폰트를 교체하거나 문자를 추가했다면 에디터와 플레이어 빌드 양쪽에서 글리프를 확인합니다.
@@ -283,7 +283,7 @@ PlayMode는 실제 씬을 임시 저장 폴더로 돌려 다시 로드 뒤 같�
 현재 테스트는 Unity Test Runner에서 실행하며, 이 저장소에는 자동 테스트 워크플로와
 헤드리스 테스트 프로젝트가 없습니다. 패키지별 CI 성공만으로 이 데모의 조합이 검증되지는 않습니다.
 
-다음 단계는 현재 manifest에 고정된 패키지 버전으로 도메인·브리지 테스트를 CI에서 실행하는 것입니다.
+다음 단계는 현재 manifest에 고정된 패키지 버전으로 도메인과 브리지 테스트를 CI에서 실행하는 것입니다.
 패키지 최신 버전과의 호환 확인은 고정 버전 회귀 검사와 별도로 구성할 계획입니다.
 뷰 재사용과 팝업 입력은 Unity 실행 검증으로 남깁니다.
 
@@ -319,7 +319,7 @@ unity-mvvm에 `InjectableViewBase<T>`를 추가해 해결했습니다. `new()` �
 
 ```
 Assets/Scripts/
-├─ Domain/            캐릭터·보유 목록·강화 (순수 C#, StatSystem만 사용)
+├─ Domain/            캐릭터, 보유 목록, 강화 (순수 C#, StatSystem만 사용)
 │  ├─ Hero.cs
 │  ├─ HeroRoster.cs            강화, 소환, 축복, 저장용 스냅샷과 복원
 │  ├─ HeroRosterSnapshot.cs    저장 값과 검증
@@ -328,12 +328,12 @@ Assets/Scripts/
 │  ├─ StatObservableBridge.cs   Stat.Changed -> Observable<int>
 │  └─ LobbyRedDotBridge.cs      Observable<int> -> RedDot 노드 카운트
 ├─ UI/
-│  ├─ LobbyViewModel.cs         목록·로그·알림 수 (Unity 비의존)
+│  ├─ LobbyViewModel.cs         목록, 로그, 알림 수 (Unity 비의존)
 │  ├─ HeroCardViewModel.cs      카드 하나의 파생 상태 (Unity 비의존)
 │  ├─ LobbyView.cs              InjectableViewBase 상속(부트스트랩이 주입), ListChange 델타 처리
 │  ├─ SaveStatusView.cs         불러오기, 손상 확인, 저장 실패 안내 띠
 │  ├─ HeroCardView.cs           카드 프리팹의 표시 담당
-│  └─ RewardPopupView.cs        보상 팝업 (X · 바깥 클릭으로 닫기)
+│  └─ RewardPopupView.cs        보상 팝업 (X 버튼이나 바깥 클릭으로 닫기)
 └─ Bootstrap/
    ├─ LobbyDemoBootstrap.cs     저장 불러오기, 판정, ViewModel 주입, 브리지와 저장 예약 연결
    └─ LobbyDevCommands.cs       개발 빌드 실행 인자(확인과 측정)
@@ -341,7 +341,7 @@ Assets/Scripts/Save/         저장 형식, 코덱, 불러오기 판정, 저장 
 Assets/Tests/  Assets/PlayModeTests/   EditMode, PlayMode 테스트
 docs/fixtures/  docs/gate1/            v1 저장 고정 자료, Windows 빌드 확인 기록
 
-Assets/Prefabs/  Assets/Scenes/   캔버스·카드·팝업 (저장소에 포함)
+Assets/Prefabs/  Assets/Scenes/   캔버스, 카드, 팝업 (저장소에 포함)
 ```
 
 ## 요구 사항
